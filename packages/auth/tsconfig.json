@@ -1,0 +1,6 @@
+{
+  "extends": "@my-better-t-app-1/config/tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  }
+}
