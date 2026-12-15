@@ -1,6 +1,10 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "extends": ["ultracite/biome/core", "ultracite/biome/react", "ultracite/biome/next"],
+  "extends": [
+    "ultracite/biome/core",
+    "ultracite/biome/react",
+    "ultracite/biome/next"
+  ],
   "vcs": {
     "enabled": false,
     "clientKind": "git",
@@ -10,6 +14,11 @@
     "ignoreUnknown": false,
     "includes": [
       "**",
+      "!.agents",
+      "!.claude",
+      "!.codex",
+      "!.gemini",
+      "!.history",
       "!**/.next",
       "!**/dist",
       "!**/.turbo",

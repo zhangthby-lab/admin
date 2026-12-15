@@ -1,131 +1,136 @@
-# Ultracite Code Standards
+# Ultracite 代码规范
 
-This project uses **Ultracite**, a zero-config preset that enforces strict code quality standards through automated formatting and linting.
+本项目采用 **Ultracite**。这套预设无需配置，通过自动格式化和静态检查落实严格的代码质量标准。
 
-## Quick Reference
+## 常用命令
 
-- **Format code**: `pnpm exec ultracite fix`
-- **Check for issues**: `pnpm exec ultracite check`
-- **Diagnose setup**: `pnpm exec ultracite doctor`
+- **格式化代码**：`pnpm exec ultracite fix`
+- **检查问题**：`pnpm exec ultracite check`
+- **诊断配置**：`pnpm exec ultracite doctor`
 
-Biome (the underlying engine) provides robust linting and formatting. Most issues are automatically fixable.
-
----
-
-## Core Principles
-
-Write code that is **accessible, performant, type-safe, and maintainable**. Focus on clarity and explicit intent over brevity.
-
-### Type Safety & Explicitness
-
-- Use explicit types for function parameters and return values when they enhance clarity
-- Prefer `unknown` over `any` when the type is genuinely unknown
-- Use const assertions (`as const`) for immutable values and literal types
-- Leverage TypeScript's type narrowing instead of type assertions
-- Use meaningful variable names instead of magic numbers - extract constants with descriptive names
-
-### Modern JavaScript/TypeScript
-
-- Write functions as arrow functions assigned to `const`, and define them above where they're used
-- Prefer `for...of` loops over `.forEach()` and indexed `for` loops
-- Use optional chaining (`?.`) and nullish coalescing (`??`) for safer property access
-- Prefer template literals over string concatenation
-- Use destructuring for object and array assignments
-- Use `const` by default, `let` only when reassignment is needed, never `var`
-
-### Async & Promises
-
-- Always `await` promises in async functions - don't forget to use the return value
-- Use `async/await` syntax instead of promise chains for better readability
-- Handle errors appropriately in async code with try-catch blocks
-- Don't use async functions as Promise executors
-
-### React & JSX
-
-- Use function components over class components
-- Call hooks at the top level only, never conditionally
-- When a hook dependency rule fires, first check whether the effect is needed, and whether adding the dependency changes when it runs
-- Use the `key` prop for elements in iterables (prefer unique IDs over array indices)
-- Nest children between opening and closing tags instead of passing as props
-- Don't define components inside other components
-- In JSX, work out a multi-way condition in a variable or helper above the `return`, not in a chain of ternaries
-
-### Accessibility
-
-- Use semantic HTML first; add ARIA only when no native element fits
-- Provide meaningful alt text for images
-- Use proper heading hierarchy
-- Add labels for form inputs
-- Make anything clickable a `<button>` or a link, so it works from the keyboard; don't add key handlers to a `<div>`
-- Use semantic elements (`<button>`, `<nav>`, etc.) instead of divs with roles
-
-### Error Handling & Debugging
-
-- Remove `console.log`, `debugger`, and `alert` statements from production code
-- Throw `Error` objects with descriptive messages, not strings or other values
-- Use `try-catch` blocks meaningfully - don't catch errors just to rethrow them
-- Prefer early returns over nested conditionals for error cases
-
-### Code Organization
-
-- Keep functions focused and under reasonable cognitive complexity limits
-- Extract complex conditions into well-named boolean variables
-- Use early returns to reduce nesting, and put braces around every `if` body, including a one-line guard
-- Use a single ternary for a choice between two values. For three or more outcomes, use early returns or a lookup; never nest ternaries
-- Group related code together and separate concerns
-- Avoid import cycles; move shared code into a module both sides import
-- Don't leave TODO or FIXME comments in new code. For an existing one, do the task, delete it if it's done, or leave it; never reword it to get past the linter
-
-### Security
-
-- Add `rel="noopener noreferrer"` when using `target="_blank"` on links
-- Avoid `dangerouslySetInnerHTML` unless absolutely necessary
-- Don't use `eval()` or assign directly to `document.cookie`
-- Validate and sanitize user input
-
-### Performance
-
-- Avoid spread syntax in accumulators within loops
-- Use top-level regex literals instead of creating them in loops, unless the regex has the `g` or `y` flag (a shared one keeps its position between calls)
-- Avoid barrel files (index files that only re-export other modules) inside an app; a package's entry point is fine
-- Use proper image components (e.g., Next.js `<Image>`) over `<img>` tags
-
-### Framework-Specific Guidance
-
-**Next.js:**
-
-- Use Next.js `<Image>` component for images
-- Use `next/head` or App Router metadata API for head elements
-- Use Server Components for async data fetching instead of async Client Components
-
-**React 19+:**
-
-- Use ref as a prop instead of `React.forwardRef`
-
-**Solid/Svelte/Vue/Qwik:**
-
-- Use `class` and `for` attributes (not `className` or `htmlFor`)
+底层引擎 Biome 负责静态检查和代码格式化，能自动修复大多数问题。
 
 ---
 
-## Testing
+## 核心原则
 
-- Write assertions inside `it()` or `test()` blocks
-- Avoid done callbacks in async tests - use async/await instead
-- Don't use `.only` or `.skip` in committed code
-- Keep test suites reasonably flat - avoid excessive `describe` nesting
+编写**无障碍、性能好、类型安全且易于维护**的代码。优先保证代码清晰、意图明确，不要一味追求简短。
 
-## When Biome Can't Help
+### 类型安全与显式声明
 
-Biome will catch most mechanical issues automatically. Focus your attention on:
+- 如果显式标注类型能让代码更清晰，就为函数参数和返回值标注类型。
+- 类型确实未知时，优先使用 `unknown` 而非 `any`。
+- 对不可变值和字面量类型使用常量断言（`as const`）。
+- 优先使用 TypeScript 的类型收窄机制，而非类型断言。
+- 使用有意义的变量名，将魔法数字提取为名称明确的常量。
 
-1. **Business logic correctness** - Biome can't validate your algorithms
-2. **Meaningful naming** - Use descriptive names for functions, variables, and types
-3. **Architecture decisions** - Component structure, data flow, and API design
-4. **Edge cases** - Handle boundary conditions and error states
-5. **User experience** - Accessibility, performance, and usability considerations
-6. **Documentation** - Add comments for complex logic, but prefer self-documenting code
+### 现代 JavaScript/TypeScript
+
+- 使用箭头函数，将其赋给 `const` 声明的常量，并在使用前定义。
+- 优先使用 `for...of` 循环，而非 `.forEach()` 或基于索引的 `for` 循环。
+- 使用可选链（`?.`）和空值合并运算符（`??`）提高属性访问的安全性。
+- 优先使用模板字面量，避免拼接字符串。
+- 使用解构赋值从对象和数组中提取值。
+- 默认使用 `const`，仅在需要重新赋值时使用 `let`，不要使用 `var`。
+
+### 异步编程与 Promise
+
+- 在异步函数中始终使用 `await` 等待 Promise 完成，并使用其返回值。
+- 使用 `async/await` 代替 Promise 链，提高可读性。
+- 在异步代码中使用 try-catch 块妥善处理错误。
+- 不要将异步函数用作 Promise 的执行器。
+
+### React 与 JSX
+
+- 优先使用函数组件，而非类组件。
+- 只在顶层调用 Hook，不要在条件分支中调用。
+- 当检查工具提示 Hook 依赖问题时，先确认是否需要该副作用，再检查添加依赖是否会改变它的执行时机。
+- 为迭代渲染的元素设置 `key` 属性，优先使用唯一 ID 而非数组索引。
+- 将子元素写在开始标签和结束标签之间，不要通过属性传递。
+- 不要在组件内部定义其他组件。
+- JSX 涉及多个条件分支时，在 `return` 之前用变量或辅助函数确定结果，不要串联三元表达式。
+
+### 无障碍访问
+
+- 优先使用语义化 HTML，只有找不到合适的原生元素时才使用 ARIA。
+- 为图片提供有意义的替代文本。
+- 使用正确的标题层级。
+- 为表单输入控件添加标签。
+- 可点击的控件应使用 `<button>` 或链接，以支持键盘操作。不要给 `<div>` 添加键盘事件处理器。
+- 使用语义化元素（如 `<button>`、`<nav>`），不要用设置了 role 属性的 div 代替。
+
+### 错误处理与调试
+
+- 从生产代码中移除 `console.log`、`debugger` 和 `alert`。
+- 抛出带有明确错误信息的 `Error` 对象，不要抛出字符串或其他值。
+- 使用 `try-catch` 时应实际处理错误，不要仅为了原样重新抛出而捕获错误。
+- 处理异常情况时优先提前返回，避免嵌套条件判断。
+
+### 代码组织
+
+- 让函数职责单一，将认知复杂度控制在合理范围内。
+- 将复杂条件提取为命名清晰的布尔变量。
+- 通过提前返回减少嵌套。每个 `if` 语句体都要加花括号，即使只有一行守卫语句也不例外。
+- 在两个值之间选择时使用单个三元表达式。结果有三种或更多时，使用提前返回或查表方式，禁止嵌套三元表达式。
+- 将相关代码放在一起，分离不同的关注点。
+- 避免循环导入。将共享代码提取到独立模块，供双方导入。
+- 新代码中不要留下 TODO 或 FIXME 注释。对于已有注释，应完成对应任务、删除已完成任务的注释，或保留原文。不要为绕过静态检查而改写注释。
+
+### 安全性
+
+- 链接使用 `target="_blank"` 时，添加 `rel="noopener noreferrer"`。
+- 除非确有必要，否则不要使用 `dangerouslySetInnerHTML`。
+- 不要使用 `eval()`，也不要直接给 `document.cookie` 赋值。
+- 校验并清理用户输入。
+
+### 性能
+
+- 避免在循环中对累加器使用展开语法。
+- 将正则表达式字面量定义在顶层，避免在循环中反复创建。带有 `g` 或 `y` 标志的正则表达式除外，因为共享实例会在多次调用之间保留匹配位置。
+- 应用内部避免使用仅转导出其他模块的索引文件（barrel 文件），包的入口文件除外。
+- 优先使用合适的图片组件（如 Next.js 的 `<Image>`），而非 `<img>` 标签。
+
+### 各框架的具体规范
+
+**Next.js：**
+
+- 使用 Next.js 的 `<Image>` 组件展示图片。
+- 使用 `next/head` 或 App Router 的元数据 API 管理文档头部元素。
+- 在服务端组件中异步获取数据，不要使用异步客户端组件获取数据。
+
+**React 19 及以上版本：**
+
+- 将 ref 作为属性传递，不要使用 `React.forwardRef`。
+
+**Solid/Svelte/Vue/Qwik：**
+
+- 使用 `class` 和 `for` 属性，不要使用 `className` 或 `htmlFor`。
 
 ---
 
-Most formatting and common issues are automatically fixed by Biome. Run `pnpm exec ultracite fix` before committing to ensure compliance.
+## 测试
+
+- 将断言写在 `it()` 或 `test()` 块中。
+- 异步测试使用 async/await，避免使用 done 回调。
+- 提交的代码中不得使用 `.only` 或 `.skip`。
+- 测试套件的层级应尽量扁平，避免过度嵌套 `describe`。
+
+## 需要人工检查的内容
+
+Biome 能自动发现大多数可通过固定规则识别的问题。请重点检查以下方面：
+
+1. **业务逻辑的正确性**：Biome 无法验证算法是否正确。
+2. **命名是否清晰**：为函数、变量和类型使用能说明其用途的名称。
+3. **架构决策**：检查组件结构、数据流和 API 设计。
+4. **边界情况**：处理边界条件和错误状态。
+5. **用户体验**：兼顾无障碍访问、性能和易用性。
+6. **文档与注释**：优先让代码本身表达意图，为复杂逻辑补充注释。
+
+---
+
+Biome 能自动修复大多数格式问题和常见错误。提交前运行 `pnpm exec ultracite fix`，确保代码符合规范。
+
+## 项目命令
+
+当用户消息的第一个词恰好是 `/admin-flow` 时，读取并遵循
+`.agents/skills/admin-flow/SKILL.md`，将剩余文本作为任务内容。
