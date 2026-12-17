@@ -1,7 +1,7 @@
-description = "按业务流程拆分 Markdown 或 PDF 产品文档，生成规格并跟踪任务进度"
+description = "传项目目录执行开发、审查与自动化验收；传 PRD 仅生成规格"
 prompt = """
 执行以下共享工作流：
 @{.agents/skills/admin-flow/SKILL.md}
 
-文档路径或任务：{{args}}
+项目目录、文档路径或任务：{{args}}
 """
