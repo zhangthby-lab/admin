@@ -2,13 +2,13 @@ name: Deploy web to Cloudflare Workers
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [ main ]
     paths:
-      - 'apps/web/**'
-      - 'packages/**'
-      - 'pnpm-*.yaml'
-      - 'package.json'
-      - '.github/workflows/deploy-web.yml'
+      - "apps/web/**"
+      - "packages/**"
+      - "pnpm-*.yaml"
+      - "package.json"
+      - ".github/workflows/deploy-web.yml"
 permissions:
   contents: read
 concurrency:
@@ -36,7 +36,7 @@ jobs:
       - name: Prepare Workers adapter in CI only
         working-directory: apps/web
         run: |
-          pnpm add -D @opennextjs/cloudflare@1 wrangler@4 --no-frozen-lockfile
+          pnpm add -D @opennextjs/cloudflare@1 wrangler@4
           cat > open-next.config.ts <<'EOF'
           import { defineCloudflareConfig } from '@opennextjs/cloudflare';
           export default defineCloudflareConfig();
@@ -57,4 +57,3 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
