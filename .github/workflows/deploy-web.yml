@@ -40,7 +40,6 @@ jobs:
           test -n "$_VARLOCK_ENV_KEY" || { echo "::error::Missing _VARLOCK_ENV_KEY secret"; exit 1; }
           pnpm --dir apps/web exec opennextjs-cloudflare build
       - name: Deploy web with runtime secret
-        if: vars.NEXT_PUBLIC_SERVER_URL != '' && vars.NEXT_PUBLIC_SERVER_URL != 'https://api.invalid'
         working-directory: apps/web
         env:
           _VARLOCK_ENV_KEY: ${{ secrets._VARLOCK_ENV_KEY }}
@@ -52,5 +51,3 @@ jobs:
           trap 'rm -f "$dir/secrets.json"; rmdir "$dir"' EXIT
           node -e 'process.stdout.write(JSON.stringify({_VARLOCK_ENV_KEY:process.env._VARLOCK_ENV_KEY}))' > "$dir/secrets.json"
           pnpm exec wrangler deploy --secrets-file "$dir/secrets.json" --var "NEXT_PUBLIC_SERVER_URL:$NEXT_PUBLIC_SERVER_URL"
-      - if: vars.NEXT_PUBLIC_SERVER_URL == '' || vars.NEXT_PUBLIC_SERVER_URL == 'https://api.invalid'
-        run: echo "::warning::Build only; configure NEXT_PUBLIC_SERVER_URL to deploy"
