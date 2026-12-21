@@ -33,27 +33,24 @@ jobs:
       - run: pnpm run db:generate
         env:
           DATABASE_URL: postgresql://localhost:5432/build_only
-      - name: Prepare Workers adapter in CI only
-        working-directory: apps/web
-        run: |
-          pnpm add -D @opennextjs/cloudflare@1 wrangler@4
-          cat > open-next.config.ts <<'EOF'
-          import { defineCloudflareConfig } from '@opennextjs/cloudflare';
-          export default defineCloudflareConfig();
-          EOF
-          cat > wrangler.jsonc <<'EOF'
-          {
-            "name": "admin-web",
-            "main": ".open-next/worker.js",
-            "compatibility_date": "2025-12-01",
-            "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-            "workers_dev": true,
-            "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-            "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "admin-web" }]
-          }
-          EOF
-      - run: pnpm --dir apps/web exec opennextjs-cloudflare build
-      - run: pnpm --dir apps/web exec wrangler deploy --var "NEXT_PUBLIC_SERVER_URL:$NEXT_PUBLIC_SERVER_URL"
+      - name: Build web with OpenNext
         env:
+          _VARLOCK_ENV_KEY: ${{ secrets._VARLOCK_ENV_KEY }}
+        run: |
+          test -n "$_VARLOCK_ENV_KEY" || { echo "::error::Missing _VARLOCK_ENV_KEY secret"; exit 1; }
+          pnpm --dir apps/web exec opennextjs-cloudflare build
+      - name: Deploy web with runtime secret
+        if: vars.NEXT_PUBLIC_SERVER_URL != '' && vars.NEXT_PUBLIC_SERVER_URL != 'https://api.invalid'
+        working-directory: apps/web
+        env:
+          _VARLOCK_ENV_KEY: ${{ secrets._VARLOCK_ENV_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/secrets.json"; rmdir "$dir"' EXIT
+          node -e 'process.stdout.write(JSON.stringify({_VARLOCK_ENV_KEY:process.env._VARLOCK_ENV_KEY}))' > "$dir/secrets.json"
+          pnpm exec wrangler deploy --secrets-file "$dir/secrets.json" --var "NEXT_PUBLIC_SERVER_URL:$NEXT_PUBLIC_SERVER_URL"
+      - if: vars.NEXT_PUBLIC_SERVER_URL == '' || vars.NEXT_PUBLIC_SERVER_URL == 'https://api.invalid'
+        run: echo "::warning::Build only; configure NEXT_PUBLIC_SERVER_URL to deploy"
