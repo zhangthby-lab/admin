@@ -139,6 +139,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@hono/aws-lambda':
+        specifier: ^1.0.3
+        version: 1.0.3(hono@5.0.3)
       '@hono/node-server':
         specifier: ^2.1.11
         version: 2.1.12(hono@5.0.3)
@@ -176,6 +179,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
       tsdown:
         specifier: ^0.23.7
         version: 0.23.10(tsx@4.23.16)(typescript@6.0.3)
@@ -1291,6 +1297,12 @@ packages:
     peerDependenciesMeta:
       '@oxc-project/types':
         optional: true
+
+  '@hono/aws-lambda@1.0.3':
+    resolution: {integrity: sha512-EIj0KgAhUXtd2tIIWDyql9nEwFer+DzliaSW9lKA+zlkKnxR6NmzgGZgbctiDhH5yrzEWRBayFu7beR6BYM35A==}
+    engines: {node: '>=16.9.0'}
+    peerDependencies:
+      hono: '>=4.13.9 || ^5.0.0-0'
 
   '@hono/node-server@2.1.12':
     resolution: {integrity: sha512-OgjlUO5pFUPNRYfymDdtefyUZyzD8cEf5PspbyL/zypoJpQnJVpkllrVA52JUhIM4te4f7atommq9hqij4MqHQ==}
@@ -6885,6 +6897,10 @@ snapshots:
   '@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.162.0)':
     optionalDependencies:
       '@oxc-project/types': 0.162.0
+
+  '@hono/aws-lambda@1.0.3(hono@5.0.3)':
+    dependencies:
+      hono: 5.0.3
 
   '@hono/node-server@2.1.12(hono@5.0.3)':
     dependencies:
