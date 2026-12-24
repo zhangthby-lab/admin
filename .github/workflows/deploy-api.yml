@@ -1,0 +1,113 @@
+name: Deploy API to AWS Lambda
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/server/**'
+      - 'packages/api/**'
+      - 'packages/auth/**'
+      - 'packages/db/**'
+      - 'packages/config/**'
+      - 'pnpm-*.yaml'
+      - 'package.json'
+      - '.npmrc'
+      - '.github/workflows/deploy-api.yml'
+
+permissions: {}
+
+concurrency:
+  group: api-production
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm --filter 'server...' install --frozen-lockfile
+      - name: Generate Prisma Client without connecting to production
+        run: pnpm --dir packages/db run db:generate
+        env:
+          DATABASE_URL: postgresql://localhost:5432/build_only
+      - run: pnpm --dir apps/server run build:lambda
+      - name: Package and test isolated HTTP API event
+        env:
+          DATABASE_URL: postgresql://localhost:5432/build_only
+          BETTER_AUTH_URL: https://api.example.com
+          CORS_ORIGIN: https://app.example.com
+        run: |
+          set -euo pipefail
+          zip -q -j admin-api.zip apps/server/dist-lambda/*.mjs
+          smoke=$(mktemp -d)
+          unzip -q admin-api.zip -d "$smoke"
+          cd "$smoke"
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { handler } from './lambda.mjs';
+          const response = await handler({
+            version: '2.0',
+            routeKey: '$default',
+            rawPath: '/',
+            rawQueryString: '',
+            headers: { host: 'api.example.com' },
+            requestContext: {
+              domainName: 'api.example.com',
+              stage: '$default',
+              http: { method: 'GET', path: '/', sourceIp: '127.0.0.1' }
+            },
+            isBase64Encoded: false
+          }, {});
+          assert.equal(response.statusCode, 200);
+          assert.equal(response.body, 'OK');
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-api
+          path: admin-api.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      FUNCTION_NAME: ${{ vars.AWS_LAMBDA_FUNCTION_NAME }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: admin-api
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: '322405785402'
+          role-session-name: deploy-api-${{ github.run_id }}
+      - name: Update code and verify deployed SHA-256
+        run: |
+          set -euo pipefail
+          revision=$(aws lambda get-function-configuration --function-name "$FUNCTION_NAME" --query RevisionId --output text)
+          aws lambda update-function-code --function-name "$FUNCTION_NAME" \
+            --revision-id "$revision" --zip-file fileb://admin-api.zip \
+            --query '[FunctionName,LastUpdateStatus]' --output text
+          aws lambda wait function-updated --function-name "$FUNCTION_NAME"
+          actual=$(aws lambda get-function-configuration --function-name "$FUNCTION_NAME" --query CodeSha256 --output text)
+          expected=$(openssl dgst -sha256 -binary admin-api.zip | openssl base64 -A)
+          test "$actual" = "$expected"
