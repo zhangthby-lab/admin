@@ -4,7 +4,7 @@
   "name": "admin-api-proxy",
   "main": "src/index.js",
   "compatibility_date": "2025-12-01",
-  "workers_dev": true,
+  "workers_dev": false,
   "routes": [
     { "pattern": "api.zhangthby.asia", "custom_domain": true }
   ],
