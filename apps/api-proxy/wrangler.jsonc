@@ -5,6 +5,9 @@
   "main": "src/index.js",
   "compatibility_date": "2025-12-01",
   "workers_dev": true,
+  "routes": [
+    { "pattern": "api.zhangthby.asia", "custom_domain": true }
+  ],
   // 保留 Cloudflare Dashboard 中已配置的环境变量（如 API_GATEWAY_URL），避免部署时被清空
   "keep_vars": true
 }
