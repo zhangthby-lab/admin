@@ -8,7 +8,7 @@
   ],
   "workers_dev": true,
   "routes": [
-    { "pattern": "wen.zhangthby.asia", "custom_domain": true }
+    { "pattern": "web.zhangthby.asia", "custom_domain": true }
   ],
   "assets": {
     "directory": ".open-next/assets",
