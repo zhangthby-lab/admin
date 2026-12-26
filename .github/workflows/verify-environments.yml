@@ -1,0 +1,61 @@
+name: Verify environment isolation
+on:
+  push:
+    branches: [develop, main]
+    paths: [".github/workflows/verify-environments.yml"]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    steps:
+      - name: Check environment variables and secrets
+        env:
+          APP_ENV: ${{ vars.APP_ENV }}
+          REGION: ${{ vars.AWS_REGION }}
+          FUNCTION: ${{ vars.AWS_LAMBDA_FUNCTION_NAME }}
+          API: ${{ vars.NEXT_PUBLIC_SERVER_URL }}
+          KEY: ${{ secrets._VARLOCK_ENV_KEY }}
+        run: |
+          set -eu
+          if [[ "$GITHUB_REF_NAME" == main ]]; then
+            expected=production
+            prefix=''
+          else
+            expected=staging
+            prefix=staging-
+          fi
+          [[ "$APP_ENV" == "$expected" ]]
+          [[ "$REGION" == ap-southeast-2 ]]
+          [[ "$FUNCTION" == "admin-${prefix}api" ]]
+          [[ "$API" == "https://${prefix}api.zhangthby.asia" ]]
+          [[ -n "$KEY" ]]
+          echo "$expected variables match; Varlock key present"
+      - name: Check Worker read access without deploying
+        env:
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import os, re, http.client
+          account, token = os.environ["ACCOUNT"], os.environ["TOKEN"]
+          if not re.fullmatch("[0-9a-fA-F]{32}", account) or not token:
+              raise SystemExit("Check Cloudflare secrets")
+          failed = False
+          for prod in (False, True):
+              own = prod == (os.environ["GITHUB_REF_NAME"] == "main")
+              for suffix in ("web", "api-proxy"):
+                  name = ("admin-" if prod else "admin-staging-") + suffix
+                  c = http.client.HTTPSConnection("api.cloudflare.com", timeout=12)
+                  c.request("GET", f"/client/v4/accounts/{account}/workers/scripts/{name}/settings",
+                            headers={"Authorization": "Bearer " + token})
+                  status = c.getresponse().status
+                  c.close()
+                  print(name, status)
+                  failed |= status != (200 if own else 403)
+          if failed:
+              raise SystemExit("Unexpected status: review Worker scope or API compatibility")
+          PY
