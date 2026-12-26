@@ -1,0 +1,88 @@
+name: Deploy Origin Authorizer to AWS Lambda
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "infra/lambda/origin-authorizer/**"
+      - ".github/workflows/deploy-origin-authorizer.yml"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: origin-authorizer-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      AWS_REGION: ap-southeast-2
+      FUNCTION_NAME: admin-prod-origin-authorizer
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate Lambda syntax
+        run: |
+          node --check infra/lambda/origin-authorizer/index.mjs
+
+      - name: Package Lambda
+        run: |
+          cd infra/lambda/origin-authorizer
+          zip -X "$RUNNER_TEMP/authorizer.zip" index.mjs
+          unzip -l "$RUNNER_TEMP/authorizer.zip"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy Lambda code
+        run: |
+          REVISION_ID=$(aws lambda get-function-configuration \
+            --function-name "$FUNCTION_NAME" \
+            --query 'RevisionId' \
+            --output text)
+
+          aws lambda update-function-code \
+            --function-name "$FUNCTION_NAME" \
+            --zip-file "fileb://$RUNNER_TEMP/authorizer.zip" \
+            --revision-id "$REVISION_ID" \
+            --query '{FunctionName:FunctionName,LastModified:LastModified}' \
+            --output table
+
+      - name: Wait for deployment
+        run: |
+          aws lambda wait function-updated \
+            --function-name "$FUNCTION_NAME"
+
+      - name: Verify deployment
+        run: |
+          LOCAL_HASH=$(openssl dgst -sha256 -binary \
+            "$RUNNER_TEMP/authorizer.zip" | openssl base64 -A)
+
+          REMOTE_HASH=$(aws lambda get-function-configuration \
+            --function-name "$FUNCTION_NAME" \
+            --query 'CodeSha256' \
+            --output text)
+
+          if [ "$LOCAL_HASH" != "$REMOTE_HASH" ]; then
+            echo "Deployment verification failed."
+            exit 1
+          fi
+
+          echo "Origin Authorizer deployed successfully."
