@@ -4,9 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches: [develop]
-    paths:
+ paths:
+      - 'apps/server/**'
+      - 'packages/api/**'
+      - 'packages/auth/**'
+      - 'packages/db/**'
+      - 'packages/config/**'
+      - 'pnpm-*.yaml'
+      - 'package.json'
+      - '.npmrc'
       - '.github/workflows/deploy-api-staging.yml'
-
 permissions: {}
 concurrency:
   group: api-staging
@@ -14,7 +21,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/develop' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy-staging-api]'))
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
