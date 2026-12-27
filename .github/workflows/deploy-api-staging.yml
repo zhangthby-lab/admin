@@ -1,0 +1,125 @@
+name: Deploy staging API to AWS Lambda
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/deploy-api-staging.yml'
+
+permissions: {}
+concurrency:
+  group: api-staging
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[deploy-staging-api]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm --filter 'server...' install --frozen-lockfile
+      - name: Generate Prisma Client without a database connection
+        run: pnpm --dir packages/db run db:generate
+        env:
+          DATABASE_URL: postgresql://localhost:5432/build_only
+      - name: Test staging secret loading and isolation
+        run: node --experimental-strip-types --test apps/server/lambda-config.test.mjs
+      - run: pnpm --dir apps/server run build:lambda
+      - name: Package and smoke-test the Lambda handler
+        env:
+          DATABASE_URL: postgresql://localhost:5432/build_only
+          BETTER_AUTH_URL: https://api.example.com
+          CORS_ORIGIN: https://app.example.com
+        run: |
+          set -euo pipefail
+          zip -q -j admin-staging-api.zip apps/server/dist-lambda/*.mjs
+          smoke=$(mktemp -d)
+          unzip -q admin-staging-api.zip -d "$smoke"
+          cd "$smoke"
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { handler } from './lambda.mjs';
+          const response = await handler({
+            version: '2.0',
+            routeKey: '$default',
+            rawPath: '/',
+            rawQueryString: '',
+            headers: { host: 'api.example.com' },
+            requestContext: {
+              domainName: 'api.example.com',
+              stage: '$default',
+              http: { method: 'GET', path: '/', sourceIp: '127.0.0.1' }
+            },
+            isBase64Encoded: false
+          }, {});
+          assert.equal(response.statusCode, 200);
+          assert.equal(response.body, 'OK');
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: admin-staging-api
+          path: admin-staging-api.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    if: github.ref == 'refs/heads/develop'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    permissions:
+      id-token: write
+    env:
+      ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      REGION: ${{ vars.AWS_REGION }}
+      FUNCTION_NAME: ${{ vars.AWS_LAMBDA_FUNCTION_NAME }}
+      FUNCTION_ARN: arn:aws:lambda:ap-southeast-2:322405785402:function:admin-staging-api
+    steps:
+      - name: Verify staging targets
+        run: |
+          set -euo pipefail
+          [[ "$ROLE_ARN" == arn:aws:iam::322405785402:role/GitHubActionsDeployAdminStagingApiRole ]]
+          [[ "$REGION" == ap-southeast-2 ]]
+          [[ "$FUNCTION_NAME" == admin-staging-api ]]
+      - uses: actions/download-artifact@v4
+        with:
+          name: admin-staging-api
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.REGION }}
+          allowed-account-ids: '322405785402'
+          role-session-name: deploy-staging-api-${{ github.run_id }}
+          retry-max-attempts: 3
+      - name: Verify staging Lambda configuration, update code, and verify SHA-256
+        run: |
+          set -euo pipefail
+          read -r arn handler runtime stage revision < <(
+            aws lambda get-function-configuration --region "$REGION" --function-name "$FUNCTION_ARN" \
+              --query '[FunctionArn,Handler,Runtime,Environment.Variables.APP_ENV,RevisionId]' --output text
+          )
+          if [[ "$arn" != "$FUNCTION_ARN" || "$handler" != lambda.handler || "$runtime" != nodejs24.x || "$stage" != staging || -z "$revision" || "$revision" == None ]]; then
+            echo '::error::Staging Lambda preflight failed: expected admin-staging-api with lambda.handler, nodejs24.x and APP_ENV=staging.'
+            exit 1
+          fi
+          aws lambda update-function-code --region "$REGION" --function-name "$FUNCTION_ARN" \
+            --revision-id "$revision" --zip-file fileb://admin-staging-api.zip \
+            --query '[FunctionName,LastUpdateStatus]' --output text
+          aws lambda wait function-updated --region "$REGION" --function-name "$FUNCTION_ARN"
+          actual=$(aws lambda get-function-configuration --region "$REGION" --function-name "$FUNCTION_ARN" --query CodeSha256 --output text)
+          expected=$(openssl dgst -sha256 -binary admin-staging-api.zip | openssl base64 -A)
+          test "$actual" = "$expected"
+          echo "Staging Lambda update successful; ZIP SHA-256 verified: $actual"

@@ -1,10 +1,4 @@
-import { z } from "zod";
+import { loadLambdaConfig } from "./lambda-config";
 
-export const ENV = z
-	.object({
-		DATABASE_URL: z.string().min(1),
-		BETTER_AUTH_SECRET: z.string().min(32),
-		BETTER_AUTH_URL: z.url(),
-		CORS_ORIGIN: z.url(),
-	})
-	.parse(process.env);
+// ESM initialization runs once per execution environment, before Prisma and Better Auth.
+export const ENV = await loadLambdaConfig(process.env);
