@@ -1,0 +1,36 @@
+name: Check staging AWS OIDC
+on:
+  push:
+    branches: [develop]
+    paths: [".github/workflows/check-staging-aws-oidc.yml"]
+permissions: {}
+jobs:
+  check:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    permissions:
+      id-token: write
+    env:
+      TARGET_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      TARGET_REGION: ${{ vars.AWS_REGION }}
+      TARGET_FUNCTION: ${{ vars.AWS_LAMBDA_FUNCTION_NAME }}
+    steps:
+      - name: Verify staging targets before contacting AWS
+        run: |
+          set -euo pipefail
+          [[ "$TARGET_ROLE_ARN" == arn:aws:iam::322405785402:role/GitHubActionsDeployAdminStagingApiRole ]]
+          [[ "$TARGET_REGION" == ap-southeast-2 ]]
+          [[ "$TARGET_FUNCTION" == admin-staging-api ]]
+      - name: Assume staging role through OIDC
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ env.TARGET_ROLE_ARN }}
+          aws-region: ${{ env.TARGET_REGION }}
+          allowed-account-ids: "322405785402"
+      - name: Read staging Lambda configuration
+        run: |
+          set -euo pipefail
+          aws sts get-caller-identity --query Arn --output text
+          aws lambda get-function-configuration --region "$TARGET_REGION" --function-name "$TARGET_FUNCTION" --query '{FunctionName:FunctionName,Runtime:Runtime,State:State}' --output json
