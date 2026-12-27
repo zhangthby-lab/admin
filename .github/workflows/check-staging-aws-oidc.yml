@@ -23,6 +23,24 @@ jobs:
           [[ "$TARGET_ROLE_ARN" == arn:aws:iam::322405785402:role/GitHubActionsDeployAdminStagingApiRole ]]
           [[ "$TARGET_REGION" == ap-southeast-2 ]]
           [[ "$TARGET_FUNCTION" == admin-staging-api ]]
+      - name: Show GitHub OIDC audience and subject
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, urllib.request
+
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          sep = "&" if "?" in url else "?"
+          request = urllib.request.Request(
+              url + sep + "audience=sts.amazonaws.com",
+              headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]},
+          )
+          with urllib.request.urlopen(request, timeout=15) as response:
+              token = json.load(response)["value"]
+
+          payload = token.split(".")[1]
+          claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+          print(json.dumps({"aud": claims["aud"], "sub": claims["sub"]}))
+          PY
       - name: Assume staging role through OIDC
         uses: aws-actions/configure-aws-credentials@v5
         with:
